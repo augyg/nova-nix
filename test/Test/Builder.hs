@@ -7016,6 +7016,19 @@ testProfileGenerations = do
           -- Windows' temporary directory ends in a separator, which
           -- takeDirectory alone would drop instead of the last component.
           `andThen` assertEqual "up" (OP.takeDirectory (OP.dropTrailingPathSeparator base)) (Gen.absolutePath base (asciiPath "..")),
+      -- A search path entry that is a file URL, looked for as a path, has
+      -- a drive inside it on Windows.  POSIX has no drives, so there the
+      -- same spellings are names whatever the change.
+      runTest "a component spelled like a drive after a path's root is a name, as upstream's canonPath keeps a drive only at the start" $
+        if SI.os == "mingw32"
+          then
+            assertEqual "relative" (asciiPath "C:\\cwd\\file:\\localhost\\C:\\Users\\t.tar.gz") (Gen.absolutePath (asciiPath "C:\\cwd") (asciiPath "file://localhost/C:/Users/t.tar.gz"))
+              `andThen` assertEqual "absolute" (asciiPath "D:\\x\\C:\\y") (Gen.absolutePath (asciiPath "C:\\cwd") (asciiPath "D:\\x\\C:\\y"))
+              `andThen` assertEqual "left by .." (asciiPath "D:\\x") (Gen.absolutePath (asciiPath "C:\\cwd") (asciiPath "D:\\x\\C:\\.."))
+          else
+            assertEqual "relative" (asciiPath "/cwd/file:/localhost/C:/Users/t.tar.gz") (Gen.absolutePath (asciiPath "/cwd") (asciiPath "file://localhost/C:/Users/t.tar.gz"))
+              `andThen` assertEqual "absolute" (asciiPath "/x/C:/y") (Gen.absolutePath (asciiPath "/cwd") (asciiPath "/x/C:/y"))
+              `andThen` assertEqual "left by .." (asciiPath "/x") (Gen.absolutePath (asciiPath "/cwd") (asciiPath "/x/C:/..")),
       runTest "a generation's NAR is its tree and manifest.json, each link's target as the NAR spells it" $
         let tree =
               Map.fromList
